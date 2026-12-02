@@ -114,7 +114,7 @@ afterEach(async () => {
 
 describe("Voice Mode session", () => {
   it.each(["recording", "finalizing"] as const)(
-    "releases a %s Meeting before opening Voice Mode",
+    "refuses to silently kill a %s Meeting and releases it only after explicit confirmation",
     async (status) => {
       let released!: () => void;
       const leavePage = vi.fn(
@@ -138,12 +138,20 @@ describe("Voice Mode session", () => {
       );
       openRecordingWindow();
       const openWindow = vi.fn();
+      await expect(
+        api.start(target, prefix, { dictation: false, live: true }, openWindow),
+      ).rejects.toThrow(/Meeting recording is active/);
+      expect(leavePage).not.toHaveBeenCalled();
+      expect(openWindow).not.toHaveBeenCalled();
+      expect(transport.openLive).not.toHaveBeenCalled();
+
       act(() => {
         void api.start(
           target,
           prefix,
           { dictation: false, live: true },
           openWindow,
+          { stopActiveRecording: true },
         );
       });
       expect(leavePage).toHaveBeenCalledOnce();
@@ -199,6 +207,7 @@ describe("Voice Mode session", () => {
           prefix,
           { dictation: false, live: true },
           () => floating,
+          status === "finalizing" ? { stopActiveRecording: true } : undefined,
         );
       });
       await waitFor(() => expect(transport.openLive).toHaveBeenCalledOnce());

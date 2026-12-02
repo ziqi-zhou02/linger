@@ -60,6 +60,7 @@ const voice = vi.hoisted(() => ({
 vi.mock("./voice-mode-session", () => ({
   useOptionalVoiceModeSession: () => voice,
   useVoiceModeLevel: () => 0,
+  useVoiceModeReplyLevel: () => 0,
 }));
 
 const target = {

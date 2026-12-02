@@ -218,7 +218,14 @@ function VoiceModeWindowHost(props: {
   anotherMeActorId?: string;
   currentActorId?: string;
 }) {
-  if (!useOptionalVoiceModeSession()?.session) return null;
+  const session = useOptionalVoiceModeSession()?.session;
+  const routeRoom = useMatch("/t/:tenantId/rooms/:roomId/*");
+  if (!session) return null;
+  // In the browser, the target Room's own composer toolbar carries the live
+  // controls; keep the floating capsule for other Rooms or the desktop PiP window.
+  if (routeRoom?.params.roomId === session.target.roomId && !isDesktopShell()) {
+    return null;
+  }
   return (
     <Suspense fallback={null}>
       <VoiceModeMiniWindow {...props} />
