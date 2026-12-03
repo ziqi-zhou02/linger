@@ -1,4 +1,5 @@
 import {
+  BookOpen01Icon,
   Download04Icon,
   Logout01Icon,
   RefreshIcon,
@@ -26,28 +27,37 @@ interface UpdatePresentation {
   // A full error for the tooltip when the line is cut short.
   readonly detail?: string;
   readonly action?: { label: string; run: "install" | "check" };
-  // An update waits for the person: the avatar carries a dot.
-  readonly attention: boolean;
+  // Hairline ring around the avatar tile instead of a status dot (v5.2).
+  readonly ring?: "warning" | "danger";
 }
 
 // What the account menu shows for the desktop app's updater state.
 function updatePresentation(
   state: DesktopUpdate["state"],
+  rollbackNotice: NonNullable<DesktopUpdate["info"]>["rollbackNotice"],
   t: Translate,
 ): UpdatePresentation {
+  if (rollbackNotice) {
+    return {
+      status: t(accountMenuMessages.rolledBack, {
+        version: rollbackNotice.toVersion,
+      }),
+      detail: rollbackNotice.reason,
+      ring: "warning",
+    };
+  }
   const isServiceUpdate =
     state !== undefined &&
     "scope" in state &&
     (state.scope === "web" || state.scope === "backend");
   switch (state?.kind) {
     case "checking":
-      return { status: t(accountMenuMessages.checking), attention: false };
+      return { status: t(accountMenuMessages.checking) };
     case "downloading":
       return {
         status: isServiceUpdate
           ? t(accountMenuMessages.serviceDownloading)
           : t(accountMenuMessages.downloading, { version: state.version }),
-        attention: false,
       };
     case "ready":
       return {
@@ -60,21 +70,20 @@ function updatePresentation(
             : t(accountMenuMessages.restartToUpdate),
           run: "install",
         },
-        attention: true,
+        ring: "warning",
       };
     case "waiting":
       return {
         status: isServiceUpdate
           ? t(accountMenuMessages.serviceWaiting)
           : t(accountMenuMessages.waiting, { version: state.version }),
-        attention: false,
+        ring: "warning",
       };
     case "installing":
       return {
         status: isServiceUpdate
           ? t(accountMenuMessages.serviceInstalling)
           : t(accountMenuMessages.installing, { version: state.version }),
-        attention: false,
       };
     case "available":
       return {
@@ -83,7 +92,7 @@ function updatePresentation(
           label: t(accountMenuMessages.downloadUpdate),
           run: "install",
         },
-        attention: true,
+        ring: "warning",
       };
     case "failed":
       return {
@@ -91,10 +100,10 @@ function updatePresentation(
         tone: "danger",
         detail: state.error,
         action: { label: t(accountMenuMessages.tryAgain), run: "check" },
-        attention: false,
+        ring: "danger",
       };
     default:
-      return { attention: false };
+      return {};
   }
 }
 
@@ -123,46 +132,69 @@ export function AccountMenu({
   const inSettings = settingsOpen;
   const desktop = useDesktopUpdate();
   const t = useT();
-  const update = updatePresentation(desktop?.state, t);
+  const update = updatePresentation(
+    desktop?.state,
+    desktop?.info?.rollbackNotice,
+    t,
+  );
   const action = desktop && update.action;
-  const updateItems: ActionMenuItem[] = action
-    ? [
-        {
-          label: action.label,
-          icon: (
-            <Icon
-              icon={
-                desktop.state?.kind === "available"
-                  ? Download04Icon
-                  : RefreshIcon
-              }
-              size={14}
-            />
-          ),
-          onSelect: action.run === "install" ? desktop.install : desktop.check,
-        },
-      ]
-    : [];
+  const updateItems: ActionMenuItem[] = [
+    ...(action
+      ? [
+          {
+            label: action.label,
+            icon: (
+              <Icon
+                icon={
+                  desktop.state?.kind === "available"
+                    ? Download04Icon
+                    : RefreshIcon
+                }
+                size={14}
+              />
+            ),
+            onSelect:
+              action.run === "install" ? desktop.install : desktop.check,
+          },
+        ]
+      : []),
+    ...(desktop?.canOpenChangelog
+      ? [
+          {
+            label: t(accountMenuMessages.releaseNotes),
+            icon: <Icon icon={BookOpen01Icon} size={14} />,
+            onSelect: () => {
+              onNavigate();
+              desktop.openChangelog();
+            },
+          },
+        ]
+      : []),
+  ];
+  const ringTone = desktop ? update.ring : undefined;
   return (
     <ActionMenu
       label={t(accountMenuMessages.label)}
       placement="top-start"
       buttonClassName={`flex size-11 items-center justify-center rounded-full outline-none transition-colors hover:bg-sidebar-muted aria-expanded:bg-sidebar-muted focus-visible:ring-2 focus-visible:ring-ring md:size-8 ${inSettings ? "bg-sidebar-muted" : ""}`}
       trigger={
-        <span className="relative flex">
+        <span
+          className={cn(
+            "relative flex rounded-[20%] transition-shadow",
+            ringTone === "warning" &&
+              "ring-2 ring-app-warning/70 ring-offset-2 ring-offset-app-sidebar",
+            ringTone === "danger" &&
+              "ring-2 ring-app-danger/60 ring-offset-2 ring-offset-app-sidebar",
+          )}
+          data-testid={ringTone ? "account-update-ring" : undefined}
+          data-update-ring={ringTone}
+        >
           <ActorAvatar
             actorId={currentActor?.id}
             kind="human"
             name={name}
             size="xs"
           />
-          {desktop && update.attention ? (
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-(--app-unread) ring-2 ring-app-sidebar"
-              data-testid="account-update-dot"
-            />
-          ) : null}
         </span>
       }
       header={

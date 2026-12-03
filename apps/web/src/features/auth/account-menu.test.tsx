@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AccountMenu } from "@/features/auth/account-menu";
-import type { DesktopUpdateState } from "@/features/auth/desktop-update";
+import {
+  DesktopUpdateProvider,
+  type DesktopUpdateState,
+} from "@/features/auth/desktop-update";
+import { DesktopChangelogDialog } from "@/features/desktop-update/desktop-changelog-dialog";
 import type { TeamHubCurrentIdentity } from "@/features/teamhub/teamhub-types";
 
 const identity = {
@@ -72,7 +76,7 @@ describe("AccountMenu desktop update", () => {
     await vi.waitFor(() => expect(update.getState).toHaveBeenCalled());
     const menu = await openMenu();
     expect(menu).toHaveTextContent("Version 0.1.3");
-    expect(screen.queryByTestId("account-update-dot")).toBeNull();
+    expect(screen.queryByTestId("account-update-ring")).toBeNull();
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual(["Settings", "Log out"]);
@@ -91,11 +95,14 @@ describe("AccountMenu desktop update", () => {
     expect(screen.queryByRole("menuitem", { name: "Restart to Update" })).toBe(
       null,
     );
-    expect(screen.queryByTestId("account-update-dot")).toBeNull();
+    expect(screen.queryByTestId("account-update-ring")).toBeNull();
 
     push({ kind: "ready", version: "0.1.4" });
     expect(menu).toHaveTextContent("Linger 0.1.4 is ready to install");
-    expect(screen.getByTestId("account-update-dot")).toBeInTheDocument();
+    expect(screen.getByTestId("account-update-ring")).toHaveAttribute(
+      "data-update-ring",
+      "warning",
+    );
     fireEvent.click(
       screen.getByRole("menuitem", { name: "Restart to Update" }),
     );
@@ -110,7 +117,10 @@ describe("AccountMenu desktop update", () => {
     await vi.waitFor(() =>
       expect(menu).toHaveTextContent("Linger 0.1.4 is available"),
     );
-    expect(screen.getByTestId("account-update-dot")).toBeInTheDocument();
+    expect(screen.getByTestId("account-update-ring")).toHaveAttribute(
+      "data-update-ring",
+      "warning",
+    );
     fireEvent.click(screen.getByRole("menuitem", { name: "Download Update" }));
     expect(update.install).toHaveBeenCalledOnce();
   });
@@ -127,7 +137,10 @@ describe("AccountMenu desktop update", () => {
         "Update failed: Update package does not match its checksum",
       ),
     );
-    expect(screen.queryByTestId("account-update-dot")).toBeNull();
+    expect(screen.getByTestId("account-update-ring")).toHaveAttribute(
+      "data-update-ring",
+      "danger",
+    );
     fireEvent.click(screen.getByRole("menuitem", { name: "Try Again" }));
     expect(update.check).toHaveBeenCalledOnce();
     expect(update.install).not.toHaveBeenCalled();
@@ -138,7 +151,7 @@ describe("AccountMenu desktop update", () => {
     renderMenu();
     const menu = await openMenu();
     expect(menu).toHaveTextContent("Version 0.1.2");
-    expect(screen.queryByTestId("account-update-dot")).toBeNull();
+    expect(screen.queryByTestId("account-update-ring")).toBeNull();
   });
 
   it("subscribes once across rerenders and unsubscribes on unmount", async () => {
@@ -200,7 +213,10 @@ describe("AccountMenu desktop update", () => {
 
     push({ kind: "ready", version: "0.1.10-v2test.1", scope: "web" });
     expect(menu).toHaveTextContent("Service update available");
-    expect(screen.getByTestId("account-update-dot")).toBeInTheDocument();
+    expect(screen.getByTestId("account-update-ring")).toHaveAttribute(
+      "data-update-ring",
+      "warning",
+    );
     fireEvent.click(screen.getByRole("menuitem", { name: "Update Services" }));
     expect(update.install).toHaveBeenCalledOnce();
 
@@ -219,5 +235,39 @@ describe("AccountMenu desktop update", () => {
     expect(
       screen.getByRole("menuitem", { name: "Restart to Update" }),
     ).toBeInTheDocument();
+  });
+
+  it("shares a single updater subscription under DesktopUpdateProvider and offers Release notes", async () => {
+    const { update, off } = installDesktop({ kind: "idle" });
+    const getChangelog = vi.fn(async () => null);
+    (update as Record<string, unknown>).getChangelog = getChangelog;
+
+    const view = render(
+      <DesktopUpdateProvider>
+        <AccountMenu
+          identity={identity}
+          tenantId="tenant-1"
+          isPending={false}
+          onLogout={vi.fn()}
+          onNavigate={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+        <DesktopChangelogDialog />
+      </DesktopUpdateProvider>,
+    );
+
+    await vi.waitFor(() => expect(update.getState).toHaveBeenCalledOnce());
+    expect(update.onState).toHaveBeenCalledOnce();
+
+    const menu = await openMenu();
+    expect(menu).toHaveTextContent("Version 0.1.3");
+    const releaseNotesItem = screen.getByRole("menuitem", {
+      name: "Release notes",
+    });
+    fireEvent.click(releaseNotesItem);
+    await vi.waitFor(() => expect(getChangelog).toHaveBeenCalledOnce());
+
+    view.unmount();
+    expect(off).toHaveBeenCalledOnce();
   });
 });

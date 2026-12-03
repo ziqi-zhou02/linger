@@ -27,6 +27,7 @@ import {
   useSearchParams,
 } from "react-router";
 
+import { DesktopUpdateCapsuleHost } from "@/features/desktop-update/desktop-update-hosts";
 import { RouteContentBoundary } from "@/features/rooms/route-content-boundary";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -514,7 +515,8 @@ function RoomSurfaceContent({
               />
 
               {/* A layout-neutral wrapper; the desktop app draws it as a card. */}
-              <div className="room-surface-card flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="room-surface-card relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <DesktopUpdateCapsuleHost />
                 <RouteContentBoundary>
                   <Outlet context={roomOutletContext} />
                 </RouteContentBoundary>
