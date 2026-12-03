@@ -51,13 +51,10 @@ export function RecordingEntry({
   // Each request starts one recording once the voice engine is here.
   const [startRequest, setStartRequest] = useState(0);
   const startedRequest = useRef(0);
-  const { localUnready, resolve, waitingForLocal } = useTranscriptionClick(
-    tenantId,
-    {
-      onReady: () => setStartRequest((request) => request + 1),
-      onKeyNeeded: () => setKeyDialogOpen(true),
-    },
-  );
+  const { resolve, waitingForLocal } = useTranscriptionClick(tenantId, {
+    onReady: () => setStartRequest((request) => request + 1),
+    onKeyNeeded: () => setKeyDialogOpen(true),
+  });
   const status = voice?.captureState?.status;
   const recording = status === "recording" || status === "starting";
   const recoveryFailed = Boolean(
@@ -231,7 +228,6 @@ export function RecordingEntry({
       </button>
       {keyDialogOpen ? (
         <LazyVoiceKeyDialog
-          localSpeechUnready={localUnready}
           onClose={() => setKeyDialogOpen(false)}
           onReady={() => {
             setKeyDialogOpen(false);

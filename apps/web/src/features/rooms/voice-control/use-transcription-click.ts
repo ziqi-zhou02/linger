@@ -11,8 +11,7 @@ import {
  * A Meetings or dictation click whose policy offers no transcription. Right
  * after Linger starts that can mean the Computer has not reported its local
  * speech yet, so `resolve` reads the policy again and waits for a saved local
- * choice before calling `onKeyNeeded`; `localUnready` then says the key dialog
- * stands in for local speech that has not connected.
+ * choice before calling `onKeyNeeded`.
  */
 export function useTranscriptionClick(
   tenantId: string,
@@ -20,7 +19,6 @@ export function useTranscriptionClick(
 ) {
   const runtime = useOptionalTeamHubRuntime();
   const [waitingForLocal, setWaitingForLocal] = useState(false);
-  const [localUnready, setLocalUnready] = useState(false);
   const waiting = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => waiting.current?.abort(), []);
   const latest = useRef(handlers);
@@ -36,7 +34,6 @@ export function useTranscriptionClick(
     if (waiting.current) return;
     const wait = new AbortController();
     waiting.current = wait;
-    setLocalUnready(false);
     void resolveLocalSpeechPolicy({
       client: runtime.client,
       tenantId,
@@ -47,12 +44,8 @@ export function useTranscriptionClick(
       .then(
         (fresh) => {
           if (wait.signal.aborted) return;
-          if (fresh.policy && transcriptionReady(fresh.policy)) {
-            latest.current.onReady();
-            return;
-          }
-          setLocalUnready(fresh.savedLocalSpeech);
-          latest.current.onKeyNeeded();
+          if (fresh && transcriptionReady(fresh)) latest.current.onReady();
+          else latest.current.onKeyNeeded();
         },
         () => {
           if (!wait.signal.aborted) latest.current.onKeyNeeded();
@@ -65,5 +58,5 @@ export function useTranscriptionClick(
       });
   }
 
-  return { localUnready, resolve, waitingForLocal };
+  return { resolve, waitingForLocal };
 }

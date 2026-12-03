@@ -188,9 +188,7 @@ Computer` inside expanded local rows, inline Refresh in the heading row,
      again and, while the saved choice is local speech, waits up to 15 seconds
      for the Computer to report it (the control's hint or status says so)
      before asking for a cloud key, so a Room opened before the Computer
-     reconnects after a restart still starts local speech. When the wait runs
-     out, the key dialog says this computer's speech recognition has not
-     connected and continues on its own once it reports.
+     reconnects after a restart still starts local speech.
   3. `Live Voice` (`#live-voice`, shown when `voice_available` is true): inline
      `xAI real-time voice` key configuration reusing
      `PUT /v0/voice-provider-keys/{provider}` and the voice media policy cache.

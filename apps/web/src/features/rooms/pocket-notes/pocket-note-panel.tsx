@@ -283,13 +283,10 @@ function TodayPocketNote({
   const [keyDialogMode, setKeyDialogMode] = useState<
     "closed" | "default" | "local"
   >("closed");
-  const { localUnready, resolve, waitingForLocal } = useTranscriptionClick(
-    tenantId,
-    {
-      onReady: () => startDictation(),
-      onKeyNeeded: () => setKeyDialogMode("default"),
-    },
-  );
+  const { resolve, waitingForLocal } = useTranscriptionClick(tenantId, {
+    onReady: () => startDictation(),
+    onKeyNeeded: () => setKeyDialogMode("default"),
+  });
   const dictation = usePocketDictation({
     onTurn: insertSpoken,
     roomId: anotherMeRoomId,
@@ -475,7 +472,6 @@ function TodayPocketNote({
         ) : null}
         {keyDialogMode !== "closed" ? (
           <LazyVoiceKeyDialog
-            localSpeechUnready={keyDialogMode === "default" && localUnready}
             onClose={() => setKeyDialogMode("closed")}
             onReady={() => {
               setKeyDialogMode("closed");

@@ -12,8 +12,6 @@ export const voiceKeyMessages = defineMessages("voiceKey", {
   apiKey: "{provider} API key",
   turningOn: "Turning on voice…",
   savedButOff: "The key is saved, but voice could not be turned on. Try again.",
-  localSpeechNotConnected:
-    "Speech recognition on this computer has not connected yet. Voice starts on its own once it does, or add a {provider} key to use cloud speech instead.",
   keyFromEnvironmentNotice:
     "This server sets the {provider} key with <code>{variable}</code>, so it cannot be changed here.",
   cannotSaveHere:

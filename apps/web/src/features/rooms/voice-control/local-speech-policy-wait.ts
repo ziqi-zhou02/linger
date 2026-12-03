@@ -10,24 +10,14 @@ import { refreshVoiceMediaPolicy } from "@/features/voice-settings/voice-setting
 const localSpeechWaitMs = 15_000;
 const localSpeechPollMs = 1_000;
 
-export interface LocalSpeechPolicyAnswer {
-  /** The last policy read; undefined only when no read answered. */
-  policy: TeamHubVoiceMediaPolicy | undefined;
-  /**
-   * The saved speech choice is local speech, so a policy that still offers
-   * no voice means this computer's speech recognition is not ready, not that
-   * a cloud key is missing.
-   */
-  savedLocalSpeech: boolean;
-}
-
 /**
  * The policy a voice click starts with when the one its control holds does
  * not offer that voice. Right after Linger starts, a control can read the
  * policy before the Computer reconnects and reports its local speech, so a
  * saved local speech choice reads as no voice at all and the click would ask
  * for a cloud key. This reads the policy again and, while the saved choice is
- * local speech, waits up to 15 seconds for the Computer to report it.
+ * local speech, waits up to 15 seconds for the Computer to report it. It
+ * returns the last policy read, undefined only when no read answered.
  */
 export async function resolveLocalSpeechPolicy(input: {
   client: TeamHubClient;
@@ -37,19 +27,18 @@ export async function resolveLocalSpeechPolicy(input: {
   signal?: AbortSignal;
   /** Called once when the click starts waiting for local speech. */
   onWaitingForLocalSpeech?: () => void;
-}): Promise<LocalSpeechPolicyAnswer> {
+}): Promise<TeamHubVoiceMediaPolicy | undefined> {
   const { client, ready, signal, tenantId } = input;
   let policy = await refreshVoiceMediaPolicy(client, tenantId);
   if (!policy || ready(policy) || policy.local_speech_enabled !== true)
-    return { policy, savedLocalSpeech: false };
+    return policy;
   const settings = await teamHubData(
     client.api.GET("/v0/tenants/{tenantId}/voice-settings", {
       params: { path: { tenantId } },
       signal,
     }),
   ).catch(() => undefined);
-  if (!settings || !savedLocalSpeech(settings))
-    return { policy, savedLocalSpeech: false };
+  if (!settings || !savedLocalSpeech(settings)) return policy;
   input.onWaitingForLocalSpeech?.();
   const deadline = Date.now() + localSpeechWaitMs;
   while (Date.now() < deadline && !signal?.aborted) {
@@ -57,7 +46,7 @@ export async function resolveLocalSpeechPolicy(input: {
     policy = (await refreshVoiceMediaPolicy(client, tenantId)) ?? policy;
     if (ready(policy)) break;
   }
-  return { policy, savedLocalSpeech: true };
+  return policy;
 }
 
 /** Whether a policy offers transcription: meetings and dictation. */

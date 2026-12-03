@@ -2695,7 +2695,6 @@
     "apiKey": "{provider} API 密钥",
     "turningOn": "正在开启语音…",
     "savedButOff": "密钥已保存，但语音未能开启。请再试一次。",
-    "localSpeechNotConnected": "这台电脑上的语音识别还没有连接。连接后语音会自动开始；也可以添加 {provider} 密钥，改用云端语音。",
     "keyFromEnvironmentNotice": "这台服务器通过 <code>{variable}</code> 设置 {provider} 密钥，因此无法在这里修改。",
     "cannotSaveHere": "这台服务器无法在这里保存 {provider} 密钥。需要由运行它的人设置 <code>{variable}</code>，或者设置 <code>{storageVariable}</code>，这样才能在这里保存密钥。",
     "invalidKey": "请输入有效的 API 密钥。",

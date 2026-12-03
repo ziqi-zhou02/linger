@@ -31,7 +31,6 @@ import {
   type VoiceControlContextValue,
 } from "./voice-control-context";
 import { VoiceKeyDialog } from "./voice-key-dialog";
-import { refreshVoiceMediaPolicy } from "@/features/voice-settings/voice-settings-queries";
 
 afterEach(() => {
   cleanup();
@@ -278,20 +277,20 @@ describe("Recording right after Linger starts", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("says local speech is not ready, then records once it reports while the key dialog is open", async () => {
+  it("waits up to 15 seconds for local speech before asking for a Soniox key", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const runtime = createTestTeamHubRuntime();
-    let reported = false;
     runtime.server
-      .on("GET", "/v0/tenants/{tenantId}/voice-media-policy", () =>
-        reported ? localReady : notYetReported,
+      .on(
+        "GET",
+        "/v0/tenants/{tenantId}/voice-media-policy",
+        () => notYetReported,
       )
       .on(
         "GET",
         "/v0/tenants/{tenantId}/voice-settings",
         () => savedLocalChoice,
       );
-    const recordingWindow: RecordingWindowState[] = [];
     renderWithRuntime(
       runtime,
       <VoiceWorkspace
@@ -302,27 +301,17 @@ describe("Recording right after Linger starts", () => {
           anotherMeRoomId="another-me"
           tenantId="tenant-northstar"
         />
-        <RecordingWindowProbe seen={recordingWindow} />
       </VoiceWorkspace>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Meetings" }));
-    await act(() => vi.advanceTimersByTimeAsync(16_000));
-    const dialog = await screen.findByRole("dialog", { name: "Soniox key" });
-    expect(within(dialog).getByRole("status")).toHaveTextContent(
-      "Speech recognition on this computer has not connected yet.",
-    );
-    // The Computer reports while the dialog is open; no key is needed.
-    reported = true;
-    await act(async () => {
-      await refreshVoiceMediaPolicy(runtime.client, "tenant-northstar");
-    });
-    await waitFor(() =>
-      expect(recordingWindow).toEqual([
-        closed,
-        { ...closed, open: true, autoStart: true },
-      ]),
-    );
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Meetings" })).toHaveAttribute(
+      "title",
+      "Waiting for speech recognition on this computer\u2026",
+    );
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    await screen.findByRole("dialog", { name: "Soniox key" });
   });
 
   it("asks for a Soniox key at once when the saved choice is not local speech", async () => {
@@ -350,8 +339,7 @@ describe("Recording right after Linger starts", () => {
       </VoiceWorkspace>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Meetings" }));
-    const dialog = await screen.findByRole("dialog", { name: "Soniox key" });
-    expect(within(dialog).queryByRole("status")).toBeNull();
+    await screen.findByRole("dialog", { name: "Soniox key" });
   });
 });
 
