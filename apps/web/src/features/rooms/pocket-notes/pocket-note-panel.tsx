@@ -44,8 +44,10 @@ import {
   storeTodayPocketNote,
 } from "./pocket-note-queries";
 import { LazyVoiceKeyDialog } from "@/features/rooms/voice-control/lazy-voice-key-dialog";
+import { useTranscriptionClick } from "@/features/rooms/voice-control/use-transcription-click";
 import { VoiceLocalSpeechCtaButton } from "@/features/rooms/voice-control/voice-local-speech-cta";
 import { canOfferSwitchToLocalSpeech } from "@/features/rooms/voice-control/voice-speech-switch";
+import { voiceModeMessages } from "../chat/voice-mode/voice-mode.messages";
 import { pocketNotesMessages as m } from "./pocket-notes.messages";
 import { usePocketDictation } from "./use-pocket-dictation";
 import {
@@ -281,6 +283,13 @@ function TodayPocketNote({
   const [keyDialogMode, setKeyDialogMode] = useState<
     "closed" | "default" | "local"
   >("closed");
+  const { localUnready, resolve, waitingForLocal } = useTranscriptionClick(
+    tenantId,
+    {
+      onReady: () => startDictation(),
+      onKeyNeeded: () => setKeyDialogMode("default"),
+    },
+  );
   const dictation = usePocketDictation({
     onTurn: insertSpoken,
     roomId: anotherMeRoomId,
@@ -356,7 +365,7 @@ function TodayPocketNote({
       return;
     }
     if (dictation.needsKey) {
-      setKeyDialogMode("default");
+      resolve();
       return;
     }
     startDictation();
@@ -372,17 +381,19 @@ function TodayPocketNote({
     ? t(m.pageFull, {
         limit: maximumNoteLength.toLocaleString(formatLocale()),
       })
-    : dictation.connecting
-      ? t(m.connecting)
-      : dictation.stopping
-        ? t(m.saving)
-        : dictating
-          ? t(m.listening)
-          : save.isError
-            ? t(m.couldNotSave)
-            : save.isPending || text !== savedText.current
-              ? t(m.saving)
-              : t(m.saved);
+    : waitingForLocal
+      ? t(voiceModeMessages.waitingForLocalSpeech)
+      : dictation.connecting
+        ? t(m.connecting)
+        : dictation.stopping
+          ? t(m.saving)
+          : dictating
+            ? t(m.listening)
+            : save.isError
+              ? t(m.couldNotSave)
+              : save.isPending || text !== savedText.current
+                ? t(m.saving)
+                : t(m.saved);
   // While speaking, the words still being recognized sit at the anchor.
   const at = Math.min(anchor.current, text.length);
   const before = text.slice(0, at);
@@ -464,6 +475,7 @@ function TodayPocketNote({
         ) : null}
         {keyDialogMode !== "closed" ? (
           <LazyVoiceKeyDialog
+            localSpeechUnready={keyDialogMode === "default" && localUnready}
             onClose={() => setKeyDialogMode("closed")}
             onReady={() => {
               setKeyDialogMode("closed");

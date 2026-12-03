@@ -1,6 +1,6 @@
 import { Download01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Link, useInRouterContext } from "react-router";
 
 import { Button } from "@/components/ui/button";
@@ -90,6 +90,7 @@ function voiceReady(
  * Falls back gracefully to Cloud-only when no local-speech Computer is online.
  */
 export function VoiceKeyDialog({
+  localSpeechUnready = false,
   onClose,
   onReady,
   policy,
@@ -98,6 +99,11 @@ export function VoiceKeyDialog({
   providers,
   tenantId,
 }: {
+  /**
+   * The saved speech choice is local speech but the click found it not ready
+   * yet: the dialog says so, and continues on its own once it turns on.
+   */
+  localSpeechUnready?: boolean;
   onClose: () => void;
   onReady: (
     provider: TeamHubVoiceProvider,
@@ -139,6 +145,18 @@ export function VoiceKeyDialog({
 
   const cloudProvider: TeamHubVoiceProvider =
     selection === "local" ? "soniox" : selection;
+  // The Computer can report the saved local speech while the dialog is open.
+  const continueWithLocal = useEffectEvent((next: TeamHubVoiceMediaPolicy) =>
+    onReady("soniox", next),
+  );
+  useEffect(() => {
+    if (
+      localSpeechUnready &&
+      policy?.voice_media_supported &&
+      policy.active_speech_provider === "local"
+    )
+      continueWithLocal(policy);
+  }, [localSpeechUnready, policy]);
 
   async function turnOn(targetProvider: TeamHubVoiceProvider) {
     const next = await teamHubData(
@@ -232,6 +250,13 @@ export function VoiceKeyDialog({
             <p role="alert">{t(m.savedButOff)}</p>
           ) : (
             <>
+              {localSpeechUnready && !localAvailable ? (
+                <p className="text-muted-foreground" role="status">
+                  {t(m.localSpeechNotConnected, {
+                    provider: VOICE_PROVIDER_DETAILS[cloudProvider].name,
+                  })}
+                </p>
+              ) : null}
               {options.length > 1 ? (
                 <div
                   aria-label={t(m.voiceProvider)}

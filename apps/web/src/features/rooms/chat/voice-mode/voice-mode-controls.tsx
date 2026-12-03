@@ -26,7 +26,8 @@ import { voiceModeStatusLabel } from "./voice-mode-presentation";
 import { openVoicePip } from "./voice-pip";
 import { LazyVoiceKeyDialog } from "@/features/rooms/voice-control/lazy-voice-key-dialog";
 import { useOptionalTeamHubRuntime } from "@/features/teamhub/teamhub-runtime";
-import { resolveVoiceModePolicy, voiceModes } from "./voice-mode-policy-wait";
+import { resolveLocalSpeechPolicy } from "@/features/rooms/voice-control/local-speech-policy-wait";
+import { voiceModeAvailable, voiceModes } from "./voice-mode-modes";
 import { useT } from "@/i18n/use-translation";
 import { voiceModeMessages } from "./voice-mode.messages";
 
@@ -71,6 +72,8 @@ export function VoiceModeControls(props: {
   const [keyDialogOpen, setKeyDialogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [waitingForLocal, setWaitingForLocal] = useState(false);
+  // The key dialog then says the saved local speech is not ready yet.
+  const [localUnready, setLocalUnready] = useState(false);
   // A click waiting for local speech belongs to this Room's empty composer:
   // leaving the Room, typing, or disabling the composer abandons it, so a late
   // answer never opens the microphone where the Human no longer is.
@@ -104,18 +107,23 @@ export function VoiceModeControls(props: {
     waiting.current = wait;
     setStarting(true);
     setStartError(undefined);
-    void resolveVoiceModePolicy({
+    setLocalUnready(false);
+    void resolveLocalSpeechPolicy({
       client: runtime.client,
       tenantId,
+      ready: voiceModeAvailable,
       signal: wait.signal,
       onWaitingForLocalSpeech: () => setWaitingForLocal(true),
     })
       .then((fresh) => {
         if (wait.signal.aborted) return;
-        const next = voiceModes(fresh);
+        const next = voiceModes(fresh.policy);
         setStarting(false);
         if (next.dictation || next.live) begin(next);
-        else setKeyDialogOpen(true);
+        else {
+          setLocalUnready(fresh.savedLocalSpeech);
+          setKeyDialogOpen(true);
+        }
       })
       .catch(() => {
         if (wait.signal.aborted) return;
@@ -225,6 +233,7 @@ export function VoiceModeControls(props: {
         ) : null}
         {keyDialogOpen ? (
           <LazyVoiceKeyDialog
+            localSpeechUnready={localUnready}
             onClose={() => setKeyDialogOpen(false)}
             onReady={(_provider, next) => {
               setKeyDialogOpen(false);
