@@ -171,6 +171,21 @@ export async function updateTrackingItems(
       schemaName: "tracking_extract",
       schema: TRACKING_EXTRACT_SCHEMA,
       reasoningEffort: "low",
+      // One item the checks below refuse is corrected within the call's
+      // attempts instead of failing the whole update after it.
+      validate: (output) => {
+        const create = output.create;
+        if (!Array.isArray(create) || create.length > 200)
+          return "create must be an array of at most 200 items";
+        for (const [index, entry] of (create as Evidence[]).entries()) {
+          try {
+            evidence(entry, refs, input.date);
+          } catch (error) {
+            return `create[${index}]: ${error instanceof Error ? error.message : String(error)}`;
+          }
+        }
+        return undefined;
+      },
     })) as { create: Evidence[] };
     if (!Array.isArray(extracted.create) || extracted.create.length > 200)
       throw new Error("Invalid Tracking Item extraction");
